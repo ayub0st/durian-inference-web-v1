@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Durian Health Inference</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="icon" href="https://uploads-ssl.webflow.com/5f6bc60e665f54545a1e52a5/6143750f1177056d60fc52d9_roboflow_logomark_inference.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <nav class="topbar">
+      <div class="brand">
+        <img src="https://uploads-ssl.webflow.com/5f6bc60e665f54545a1e52a5/6143750f1177056d60fc52d9_roboflow_logomark_inference.png" alt="logo">
+        <span>Durian Health Inference</span>
+      </div>
+      <div class="auth">
+        <button id="btn-signin" class="btn btn-primary">Sign in with Google</button>
+        <div id="user-info" class="user hidden">
+          <img id="user-photo" class="avatar" alt="">
+          <span id="user-name"></span>
+          <button id="btn-signout" class="btn btn-ghost">Sign out</button>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container">
+      <section class="card" id="gate">
+        <h2>เข้าสู่ระบบ</h2>
+        <p>กรุณาล็อกอินด้วย Google เพื่อใช้งานระบบอัปโหลดรูปและวิเคราะห์ด้วยโมเดล</p>
+        <button id="btn-signin-2" class="btn btn-primary">Sign in with Google</button>
+      </section>
+
+      <section class="card hidden" id="workspace" aria-label="workspace">
+        <h2>อัปโหลดรูป & เลือกโมเดล</h2>
+
+        <div class="grid">
+          <div class="col">
+            <label>แหล่งโมเดล</label>
+            <div class="toggle" role="group" aria-label="Model source">
+              <button type="button" class="chip" data-source="roboflow" aria-pressed="true">Roboflow API</button>
+              <button type="button" class="chip" data-source="system" aria-pressed="false">System Model (API ภายใน)</button>
+              <button type="button" class="chip" data-source="custom" aria-pressed="false">Custom (อัปโหลดโมเดล)</button>
+            </div>
+          </div>
+
+          <div class="col" id="pane-roboflow">
+            <div class="row">
+              <div class="col-half">
+                <label for="rf-model">RF Model</label>
+                <input id="rf-model" class="input" placeholder="e.g. durian-leaf-hpx1m" />
+              </div>
+              <div class="col-quarter">
+                <label for="rf-version">Version</label>
+                <input id="rf-version" class="input" type="number" min="1" step="1" placeholder="1" />
+              </div>
+              <div class="col-half">
+                <label for="rf-key">API Key</label>
+                <input id="rf-key" class="input" type="password" placeholder="rf_xxxxxxxxxxxxxxxxx" />
+              </div>
+            </div>
+          </div>
+
+          <div class="col hidden" id="pane-system">
+            <div class="row">
+              <div class="col">
+                <label for="sys-endpoint">System API Endpoint</label>
+                <input id="sys-endpoint" class="input" placeholder="https://your-cloud-run-or-function-url/predict" />
+              </div>
+              <div class="col">
+                <label for="sys-token">Bearer Token (ถ้ามี)</label>
+                <input id="sys-token" class="input" type="password" placeholder="optional" />
+              </div>
+            </div>
+            <p class="hint">* ระบบจะส่งรูป (base64) ไปยัง endpoint นี้ด้วย JSON payload: {"image": "data:image/jpeg;base64,..."} และคาดหวังผลลัพธ์รูปแบบเดียวกับ Roboflow (classes/confidences)</p>
+          </div>
+
+          <div class="col hidden" id="pane-custom">
+            <div class="row">
+              <div class="col">
+                <label for="custom-model">อัปโหลดไฟล์โมเดล (ตัวอย่าง .onnx)</label>
+                <input id="custom-model" type="file" accept=".onnx,.tflite,.json,.bin" class="input" />
+              </div>
+            </div>
+            <p class="hint">* เดโมนี้ยังไม่รันโมเดลในเบราว์เซอร์อัตโนมัติ (ต้องเชื่อม ONNX Runtime Web หรือให้บริการผ่าน API ภายใน) โค้ดเตรียม hook ไว้แล้ว</p>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="col">
+            <label>เลือก/วางรูปภาพ</label>
+            <div id="drop" class="drop">
+              <span>ลากวางรูปที่นี่ หรือ <u>คลิกเพื่อเลือก</u></span>
+              <input id="file" type="file" accept="image/*" class="hidden" />
+            </div>
+            <div id="preview" class="preview"><img alt="preview"></div>
+          </div>
+          <div class="col">
+            <label>หรือใช้ Image URL</label>
+            <input id="img-url" class="input" placeholder="https://example.com/image.jpg" />
+          </div>
+        </div>
+
+        <div class="row actions">
+          <button id="btn-run" class="btn btn-primary">Run Inference</button>
+          <button id="btn-reset" class="btn btn-ghost">ล้างค่า</button>
+        </div>
+
+        <section class="result hidden" id="result">
+          <div class="head">
+            <strong>ผลลัพธ์</strong>
+            <div class="row gap">
+              <span id="status" class="status">พร้อมทำงาน</span>
+              <button id="btn-copy" class="btn btn-ghost">คัดลอก JSON</button>
+            </div>
+          </div>
+          <div class="grid">
+            <div class="col">
+              <h3>สรุปการจำแนก</h3>
+              <div id="summary" class="panel"></div>
+            </div>
+            <div class="col">
+              <h3>คำแนะนำการจัดการ</h3>
+              <div id="advice" class="panel"></div>
+            </div>
+          </div>
+          <pre id="output" class="code">เริ่มต้นได้เลย…</pre>
+        </section>
+
+        <section class="card sub" id="knowledge">
+          <h2>ฐานข้อมูลคำแนะนำ (Firebase)</h2>
+          <p class="hint">เพิ่ม/อัปเดตคำแนะนำโรคใน Firestore collection: <code>disease_advice</code> (docId = ชื่อโรค/class)</p>
+          <div class="row">
+            <input id="csv-file" type="file" accept=".csv,.json" class="input">
+            <button id="btn-import" class="btn btn-ghost">อัปโหลด DB</button>
+          </div>
+          <details style="margin-top:10px">
+            <summary>ตัวอย่างฟอร์แมต JSON</summary>
+            <pre class="code small">[
+  {"class":"Anthracnose","tips":["ตัดแต่งใบที่เป็นโรค","พ่นคอปเปอร์","ลดความชื้น"],"fertilizer":["NPK 15-15-15","โพแทสเซียมซัลเฟต"]},
+  {"class":"LeafBlight","tips":["กำจัดเศษใบ","พ่นแมนโคเซบ"],"fertilizer":["NPK 13-13-21"]}
+]</pre>
+          </details>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <!-- Firebase -->
+  <script type="module" src="https://www.gstatic.com/firebasejs/10.12.4/firebase-app.js"></script>
+  <script type="module" src="https://www.gstatic.com/firebasejs/10.12.4/firebase-auth.js"></script>
+  <script type="module" src="https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore.js"></script>
+  <!-- App -->
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
